@@ -9,6 +9,7 @@ import {
   Project,
   ProjectNode,
 } from './types/ide';
+import { BuildPanel } from './components/BuildPanel';
 import { TopHeader } from './components/TopHeader';
 import { EditorToolbar, ToolbarActionType } from './components/EditorToolbar';
 import { CodeEditor } from './components/CodeEditor';
@@ -233,6 +234,7 @@ export function App() {
 
   const [projects, setProjects] = useState<Project[]>(initial.projects);
   const [activeProjectId, setActiveProjectId] = useState<string>(initial.activeProjectId);
+  const [isBuildOpen, setIsBuildOpen] = useState(false);
   const [activePanel, setActivePanel] = useState<NavPanel>(null);
   const [auth, setAuth] = useState<GitAuth | null>(() => loadAuth());
 
@@ -1254,7 +1256,9 @@ export function App() {
       className="w-screen max-w-full bg-[#1B1B1C] text-[#E6E6E8] flex flex-col overflow-hidden relative"
     >
       {/* 1. TOP HEADER: File Name | Projects | Plugins | Git | Last Edited | Undo | Redo */}
+      {isBuildOpen && <BuildPanel project={activeProject} onClose={() => setIsBuildOpen(false)} />}
       <TopHeader
+        onBuild={() => setIsBuildOpen(true)}
         activeFile={hasProject && allProjectFiles.length > 0 ? activeFile : null}
         activePanel={activePanel}
         onTogglePanel={handleTogglePanel}

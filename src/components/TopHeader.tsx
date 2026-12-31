@@ -1,5 +1,5 @@
 import React from 'react';
-import { Undo2, Redo2, FolderKanban, Puzzle, GitBranch } from 'lucide-react';
+import { Undo2, Redo2, FolderKanban, Puzzle, GitBranch, Play } from 'lucide-react';
 import { FileItem, LanguageMode, NavPanel } from '../types/ide';
 import { LANGUAGE_OPTIONS, mode_for_name } from '../utils/languages';
 
@@ -14,6 +14,7 @@ interface TopHeaderProps {
   onLanguageChange: (lang: LanguageMode) => void;
   gitChangesCount: number;
   onRenameActiveFile?: () => void;
+  onBuild: () => void;
 }
 
 function formatEditedTime(timestamp?: number): string {
@@ -40,6 +41,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
   onLanguageChange,
   gitChangesCount,
   onRenameActiveFile,
+  onBuild,
 }) => {
   // Show the name of the file currently open; fall back to the app name when nothing is open
   const hasFile = Boolean(activeFile);
@@ -158,6 +160,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({
         </span>
 
         <div className="flex items-center gap-1 shrink-0">
+          <button type="button" onClick={onBuild} title="Build and run" aria-label="Build and run" className="w-7 h-7 flex items-center justify-center rounded text-[#E6E6E8] hover:bg-[#2E2E2F]">
+            <Play className="w-3.5 h-3.5" />
+          </button>
           <button
             type="button"
             onClick={onUndo}

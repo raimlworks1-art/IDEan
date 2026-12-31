@@ -16,3 +16,9 @@ if (!xml.includes('android.intent.action.EDIT')) {
         `;
   writeFileSync(manifest_path, xml.replace('</activity>', `${filter}</activity>`));
 }
+
+// Lets the app reach the Termux bridge on http://127.0.0.1
+const current = readFileSync(manifest_path, 'utf8');
+if (!current.includes('usesCleartextTraffic')) {
+  writeFileSync(manifest_path, current.replace('<application', '<application android:usesCleartextTraffic="true"'));
+}
