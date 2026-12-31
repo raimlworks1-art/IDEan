@@ -38,10 +38,10 @@ public class DiskAccessPlugin extends Plugin {
         ".*\\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|7z|rar|exe|dll|so|dylib|o|a|obj|class|jar|woff2?|ttf|otf|mp3|mp4|wav|ogg|mov|avi|rbxl|rbxm|bin|dat)$",
         Pattern.CASE_INSENSITIVE
     );
-    private static final long MAX_FILE_BYTES = 1024L * 1024L;
-    private static final long MAX_TOTAL_BYTES = 24L * 1024L * 1024L;
-    private static final int MAX_FILES = 500;
-    private static final long MAX_OPEN_BYTES = 5L * 1024L * 1024L;
+    private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;
+    private static final long MAX_TOTAL_BYTES = 1024L * 1024L * 1024L; // 1 GB
+    private static final int MAX_FILES = 5000;
+    private static final long MAX_OPEN_BYTES = 10L * 1024L * 1024L;
 
     private static class Stats {
         int skipped = 0;

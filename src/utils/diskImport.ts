@@ -19,8 +19,8 @@ export interface DiskFolder {
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.svn', '.hg', '.idea', '.vscode', 'dist', 'build', '__pycache__']);
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|7z|rar|exe|dll|so|dylib|o|a|obj|class|jar|woff2?|ttf|otf|mp3|mp4|wav|ogg|mov|avi|rbxl|rbxm|bin|dat)$/i;
-const MAX_FILE_BYTES = 1024 * 1024; // 1 MB
-const MAX_FILES = 500;
+const MAX_FILE_BYTES = 16 * 1024 * 1024; // 16 MB
+const MAX_FILES = 5000;
 
 // Handles survive only for the current session (they can't live in localStorage)
 const handles = new Map<string, DiskHandle>();
