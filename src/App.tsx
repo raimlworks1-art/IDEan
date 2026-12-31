@@ -190,6 +190,8 @@ const getNodePath = (nodes: ProjectNode[], node: ProjectNode): string => {
   return parts.join('/');
 };
 
+import { isBinary } from './utils/binary';
+import { loadedWorkspace, saveWorkspace } from './utils/store';
 const STORAGE_KEY = 'sbox_ide_workspace_v2';
 
 interface PersistedWorkspace {
@@ -200,9 +202,11 @@ interface PersistedWorkspace {
 
 function loadInitialWorkspace(): PersistedWorkspace {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as PersistedWorkspace;
+    const stored = loadedWorkspace() as PersistedWorkspace | undefined;
+    // Older versions saved to localStorage; read that once.
+    const raw = stored ? null : localStorage.getItem(STORAGE_KEY);
+    if (stored || raw) {
+      const parsed = stored ?? (JSON.parse(raw as string) as PersistedWorkspace);
       if (parsed && Array.isArray(parsed.projects)) {
         parsed.projects = parsed.projects.map((p) =>
           p.language === 'other' || (p.source && p.source !== 'app')
@@ -260,7 +264,7 @@ export function App() {
           activeProjectId,
           autosaveEnabled,
         };
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        saveWorkspace(payload).catch(() => setStatusNotice('Could not save the workspace'));
       } catch {
         return;
       }
@@ -355,6 +359,7 @@ export function App() {
       selectionEnd: number,
       pushHistory = true
     ) => {
+      if (isBinary(activeFile.content)) return;
       const now = Date.now();
       updateActiveProject((proj) => {
         const exists = proj.nodes.some((n) => n.id === activeFile.id);
@@ -1358,7 +1363,9 @@ export function App() {
         {/* MAIN EDITOR: Line Numbers | Code Editor */}
         {hasProject ? (
         <CodeEditor
-          activeFile={activeFile}
+          activeFile={isBinary(activeFile.content)
+            ? { ...activeFile, content: '(binary file, not editable)', savedContent: '(binary file, not editable)' }
+            : activeFile}
           openFiles={openFiles}
           onSelectFile={handleSelectFile}
           onCloseTab={handleCloseTab}

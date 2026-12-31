@@ -64,7 +64,8 @@ function sync(src, files) {
     const full = inside(src, f.path);
     keep.add(full);
     fs.mkdirSync(path.dirname(full), { recursive: true });
-    if (!fs.existsSync(full) || fs.readFileSync(full, 'utf8') !== f.content) fs.writeFileSync(full, f.content);
+    const data = f.content.startsWith('sbox:b64:') ? Buffer.from(f.content.slice(9), 'base64') : Buffer.from(f.content);
+    if (!fs.existsSync(full) || !fs.readFileSync(full).equals(data)) fs.writeFileSync(full, data);
   }
   for (const f of walk(src)) if (!keep.has(f)) fs.rmSync(f);
 }
@@ -323,9 +324,11 @@ async function build(res, { id, name, files, config }) {
 // node sbox-bridge.mjs /path/to/project builds straight from disk, with no import limits.
 async function buildFolder(folder) {
   const root = fs.realpathSync(folder);
-  const wanted = /\.(c|cc|cpp|cxx|h|hh|hpp|hxx|inl|inc|def|s|asm|cmake|txt|in|sln|vcxproj|vcxitems|filters|props|json|lua|luau)$/i;
-  const files = walk(root).filter((f) => wanted.test(f))
-    .map((f) => ({ path: path.relative(root, f), content: fs.readFileSync(f, 'utf8') }));
+  const files = walk(root).filter((f) => !f.includes(`${path.sep}.git${path.sep}`)).map((f) => {
+    const data = fs.readFileSync(f);
+    const content = data.includes(0) ? 'sbox:b64:' + data.toString('base64') : data.toString('utf8');
+    return { path: path.relative(root, f), content };
+  });
   console.log(`${files.length} files from ${root}`);
   const out = { write: (d) => process.stdout.write(d), on() {}, off() {} };
   await build(out, { id: 'disk', name: path.basename(root), files, config: { std: '20', includes: [], defines: [], libs: [], git: [] } });

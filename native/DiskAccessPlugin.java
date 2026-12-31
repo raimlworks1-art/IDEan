@@ -27,17 +27,12 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.regex.Pattern;
 
 @CapacitorPlugin(name = "DiskAccess")
 public class DiskAccessPlugin extends Plugin {
     private static final Set<String> SKIP_DIRS = new HashSet<>(Arrays.asList(
-        ".git", "node_modules", ".svn", ".hg", ".idea", ".vscode", "dist", "build", "__pycache__"
+        ".git", "node_modules", ".svn", ".hg"
     ));
-    private static final Pattern BINARY_EXT = Pattern.compile(
-        ".*\\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|7z|rar|exe|dll|so|dylib|o|a|obj|class|jar|woff2?|ttf|otf|mp3|mp4|wav|ogg|mov|avi|rbxl|rbxm|bin|dat)$",
-        Pattern.CASE_INSENSITIVE
-    );
     private static final long MAX_FILE_BYTES = 10L * 1024L * 1024L;
     private static final long MAX_TOTAL_BYTES = 1024L * 1024L * 1024L; // 1 GB
     private static final int MAX_FILES = 5000;
@@ -119,7 +114,7 @@ public class DiskAccessPlugin extends Plugin {
         new Thread(() -> {
             try (OutputStream out = getContext().getContentResolver().openOutputStream(Uri.parse(uri_text), "wt")) {
                 if (out == null) throw new Exception("no_stream");
-                out.write(content.getBytes(StandardCharsets.UTF_8));
+                out.write(decode(content));
                 call.resolve();
             } catch (Exception e) {
                 call.reject("write_failed: " + e.getMessage());
@@ -220,7 +215,7 @@ public class DiskAccessPlugin extends Plugin {
                 stats.skipped++;
                 continue;
             }
-            if (BINARY_EXT.matcher(name).matches() || size > MAX_FILE_BYTES) {
+            if (size > MAX_FILE_BYTES) {
                 stats.skipped++;
                 continue;
             }
@@ -230,11 +225,7 @@ public class DiskAccessPlugin extends Plugin {
                     stats.skipped++;
                     continue;
                 }
-                String text = new String(bytes, StandardCharsets.UTF_8);
-                if (text.substring(0, Math.min(4000, text.length())).indexOf('\u0000') >= 0) {
-                    stats.skipped++;
-                    continue;
-                }
+                String text = encode(bytes);
                 JSObject file = new JSObject();
                 file.put("path", prefix + name);
                 file.put("content", text);
@@ -245,6 +236,29 @@ public class DiskAccessPlugin extends Plugin {
                 stats.skipped++;
             }
         }
+    }
+
+    // Same "sbox:b64:" format as src/utils/binary.ts
+    private static final String BINARY_TAG = "sbox:b64:";
+
+    private static String encode(byte[] bytes) {
+        boolean has_nul = false;
+        for (byte b : bytes) {
+            if (b == 0) { has_nul = true; break; }
+        }
+        if (!has_nul) {
+            try {
+                return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            } catch (java.nio.charset.CharacterCodingException ignored) {
+            }
+        }
+        return BINARY_TAG + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP);
+    }
+
+    private static byte[] decode(String content) {
+        return content.startsWith(BINARY_TAG)
+            ? android.util.Base64.decode(content.substring(BINARY_TAG.length()), android.util.Base64.NO_WRAP)
+            : content.getBytes(StandardCharsets.UTF_8);
     }
 
     private byte[] read_bytes(ContentResolver resolver, Uri uri, long limit) throws Exception {
@@ -284,7 +298,7 @@ public class DiskAccessPlugin extends Plugin {
                 Uri doc = DocumentsContract.buildDocumentUriUsingTree(tree, file_id);
                 try (OutputStream out = resolver.openOutputStream(doc, "wt")) {
                     if (out == null) throw new Exception("no_stream");
-                    out.write(content.getBytes(StandardCharsets.UTF_8));
+                    out.write(decode(content));
                 }
                 call.resolve();
             } catch (Exception e) {

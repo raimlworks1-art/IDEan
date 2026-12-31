@@ -1,3 +1,4 @@
+import { BINARY_TAG, fromBytes, isBinary, toBytes } from './binary';
 // Minimal GitHub client (REST + Git Data API). Runs entirely in the browser with
 // a personal access token; api.github.com allows CORS so no backend is needed.
 
@@ -89,12 +90,6 @@ async function getBranchTree(token: string, owner: string, repo: string, branch:
   return { commitSha, treeSha: commit.tree.sha, entries: tree.tree.filter((e) => e.type === 'blob') };
 }
 
-function decodeBase64Utf8(b64: string): string {
-  const bin = atob(b64.replace(/\n/g, ''));
-  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-  return new TextDecoder().decode(bytes);
-}
-
 async function mapLimit<T, R>(items: T[], limit: number, fn: (x: T) => Promise<R>): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
@@ -132,7 +127,9 @@ export async function fetchRemoteFiles(
       token,
       `/repos/${owner}/${repo}/git/blobs/${e.sha}`
     );
-    const text = blob.encoding === 'base64' ? decodeBase64Utf8(blob.content) : blob.content;
+    const text = blob.encoding === 'base64'
+        ? fromBytes(Uint8Array.from(atob(blob.content.replace(/\s/g, '')), (c) => c.charCodeAt(0)))
+        : blob.content;
     if (text.slice(0, 4000).includes('\u0000')) {
       skipped++;
       return null;
@@ -144,7 +141,7 @@ export async function fetchRemoteFiles(
 
 async function gitBlobSha(content: string): Promise<string | null> {
   if (!globalThis.crypto?.subtle) return null;
-  const body = new TextEncoder().encode(content);
+  const body = toBytes(content);
   const head = new TextEncoder().encode(`blob ${body.length}\u0000`);
   const all = new Uint8Array(head.length + body.length);
   all.set(head, 0);
@@ -190,7 +187,9 @@ export async function pushFiles(
   const uploaded = await mapLimit(toUpload, 6, async (f) => {
     const blob = await gh<{ sha: string }>(token, `/repos/${owner}/${repo}/git/blobs`, {
       method: 'POST',
-      body: JSON.stringify({ content: f.content, encoding: 'utf-8' }),
+      body: JSON.stringify(isBinary(f.content)
+        ? { content: f.content.slice(BINARY_TAG.length), encoding: 'base64' }
+        : { content: f.content, encoding: 'utf-8' }),
     });
     return { path: f.path, mode: '100644', type: 'blob', sha: blob.sha as string | null };
   });

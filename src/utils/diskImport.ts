@@ -1,4 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { fromBytes, toBytes } from './binary';
 
 // Folder import ("From disk") using the File System Access API when available,
 // with a <input webkitdirectory> fallback for browsers that lack it.
@@ -17,8 +18,7 @@ export interface DiskFolder {
   skipped: number;
 }
 
-const SKIP_DIRS = new Set(['.git', 'node_modules', '.svn', '.hg', '.idea', '.vscode', 'dist', 'build', '__pycache__']);
-const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|bmp|pdf|zip|gz|tar|7z|rar|exe|dll|so|dylib|o|a|obj|class|jar|woff2?|ttf|otf|mp3|mp4|wav|ogg|mov|avi|rbxl|rbxm|bin|dat)$/i;
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.svn', '.hg']);
 const MAX_FILE_BYTES = 16 * 1024 * 1024; // 16 MB
 const MAX_FILES = 5000;
 
@@ -88,10 +88,6 @@ function get_handle(projectId: string): DiskHandle | undefined {
 
 export const hasDiskHandle = (projectId: string) => get_handle(projectId) !== undefined;
 
-function looksBinary(text: string): boolean {
-  return text.slice(0, 4000).includes('\u0000');
-}
-
 async function walk(
   dir: FileSystemDirectoryHandle,
   prefix: string,
@@ -108,21 +104,13 @@ async function walk(
       if (SKIP_DIRS.has(name)) continue;
       await walk(entry as FileSystemDirectoryHandle, `${prefix}${name}/`, out, stats);
     } else {
-      if (BINARY_EXT.test(name)) {
-        stats.skipped++;
-        continue;
-      }
       try {
         const file = await (entry as FileSystemFileHandle).getFile();
         if (file.size > MAX_FILE_BYTES) {
           stats.skipped++;
           continue;
         }
-        const text = await file.text();
-        if (looksBinary(text)) {
-          stats.skipped++;
-          continue;
-        }
+        const text = fromBytes(new Uint8Array(await file.arrayBuffer()));
         out.push({ path: `${prefix}${name}`, content: text });
       } catch {
         stats.skipped++;
@@ -160,16 +148,12 @@ function pickWithInput(): Promise<DiskFolder | null> {
           .join('/');
         const parts = rel.split('/');
         if (parts.slice(0, -1).some((p) => SKIP_DIRS.has(p))) continue;
-        if (BINARY_EXT.test(f.name) || f.size > MAX_FILE_BYTES || files.length >= MAX_FILES) {
+        if (f.size > MAX_FILE_BYTES || files.length >= MAX_FILES) {
           skipped++;
           continue;
         }
         try {
-          const text = await f.text();
-          if (looksBinary(text)) {
-            skipped++;
-            continue;
-          }
+          const text = fromBytes(new Uint8Array(await f.arrayBuffer()));
           files.push({ path: rel, content: text });
         } catch {
           skipped++;
@@ -241,7 +225,7 @@ export async function writeBackToDisk(
     }
     const fh = await dir.getFileHandle(parts[parts.length - 1], { create: true });
     const w = await fh.createWritable();
-    await w.write(content);
+    await w.write(toBytes(content));
     await w.close();
     return true;
   } catch {
